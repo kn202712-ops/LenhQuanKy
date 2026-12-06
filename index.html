@@ -8050,3 +8050,28 @@
   </script>
 </body>
 </html>
+function buildPieceImgHtml(src, scale, tx, ty, frame, altText, fallbackHtml = '') {
+  if (!src || PIECE_IMG_FAILED.has(src)) {
+    return fallbackHtml || '';
+  }
+
+  // Đảm bảo luôn đủ lớn để chạm/phủ mép trong vòng tròn quân cờ
+  const zoom = Math.max(1, Number(scale) || 1);
+  const dx = Number(tx) || 0;
+  const dy = Number(ty) || 0;
+  const fit = AUTO_FIT_CACHE.get(src);
+
+  const styleCss = fit
+    ? fitStyleCss(fit, zoom, dx, dy, frame)
+    : `position:absolute;left:50%;top:50%;width:100%;height:100%;object-fit:cover;` +
+      `transform:translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(${zoom});` +
+      `transform-origin:center center;border-radius:50%;`;
+
+  const onErrorAttr = fallbackHtml
+    ? `onerror="this.onerror=null; PIECE_IMG_FAILED.add(this.getAttribute('src')); this.outerHTML=decodeURIComponent('${encodeURIComponent(fallbackHtml)}');"`
+    : `onerror="this.onerror=null; PIECE_IMG_FAILED.add(this.getAttribute('src')); this.style.display='none';"`;
+
+  return `<img src="${src}" decoding="async" class="piece-custom-img" style="${styleCss}" ` +
+    `data-zoom="${zoom}" data-tx="${dx}" data-ty="${dy}" data-frame="${frame}" ` +
+    `alt="${altText}" onload="PIECE_IMG_READY.add(this.getAttribute('src')); autoCenterPieceImg(this);" ${onErrorAttr} />`;
+}
