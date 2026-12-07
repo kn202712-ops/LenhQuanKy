@@ -3155,7 +3155,8 @@
 
             <div class="rounded-lg border border-cyan-600/50 bg-cyan-950/30 p-2 space-y-1.5">
               <div class="text-[11px] font-bold text-cyan-200">Xuất mã thông số (zoom / X / Y) để cố định vào mã nguồn</div>
-              <button type="button" id="btn-export-piece-code" class="w-full py-2 rounded-lg bg-cyan-700 hover:bg-cyan-600 text-white text-xs font-bold">Xuất mã tất cả quân đã chỉnh</button>
+              <button type="button" id="btn-export-piece-code" class="w-full py-2 rounded-lg bg-cyan-700 hover:bg-cyan-600 text-white text-xs font-bold">Xuất mã TẤT CẢ quân (sao chép)</button>
+              <button type="button" id="btn-download-piece-code" class="w-full py-2 rounded-lg bg-cyan-900 hover:bg-cyan-800 border border-cyan-500/60 text-cyan-100 text-xs font-bold">Tải tệp thông số (thongso-quan.js)</button>
               <textarea id="admin-piece-code-out" readonly rows="6" class="hidden w-full bg-stone-950 border border-cyan-700 rounded-lg p-2 text-[10px] text-cyan-100 font-mono"></textarea>
               <div id="admin-piece-code-hint" class="hidden text-[10px] text-cyan-200/80">Đã sao chép. Dán đoạn mã này cho Claude, hoặc thay vào khối <code>PIECE_PRESETS</code> trong tệp HTML.</div>
             </div>
@@ -7096,28 +7097,37 @@
       document.getElementById('admin-piece-y').oninput = updatePieceTransform;
       document.getElementById('admin-piece-y').onchange = () => saveAdminConfig();
 
-      document.getElementById('btn-export-piece-code').onclick = async () => {
-        const merged = {};
-        Object.keys(PIECE_PRESETS).forEach(k => { merged[k] = { ...PIECE_PRESETS[k] }; });
-        Object.entries(adminConfig.pieceCustoms || {}).forEach(([k, c]) => {
-          const z = Number(c.zoom) || 100, x = Number(c.x) || 0, y = Number(c.y) || 0;
-          if (z === 100 && x === 0 && y === 0) return;
-          merged[k] = { zoom: z, x, y };
-        });
-        const keys = Object.keys(merged).sort((a, b) => Number(a) - Number(b));
+      const buildPresetCode = () => {
+        const keys = Object.keys(UNIT_DEFS).filter(k => !['19', '46'].includes(k))
+          .sort((a, b) => parseInt(a) - parseInt(b) || a.localeCompare(b));
         const lines = keys.map(k => {
-          const m = merged[k];
-          const nm = (UNIT_DEFS[k] && (UNIT_DEFS[k].name || UNIT_DEFS[k].label)) || '';
+          const m = getPieceParams(k);
+          const nm = (UNIT_DEFS[k] && UNIT_DEFS[k].name) || '';
           return `      '${k}': { zoom: ${m.zoom}, x: ${m.x}, y: ${m.y} },${nm ? ' // ' + nm : ''}`;
         });
-        const code = `    const PIECE_PRESETS = {\n      /*PRESETS_BEGIN*/\n${lines.join('\n')}${lines.length ? '\n' : ''}      /*PRESETS_END*/\n    };`;
+        return `    const PIECE_PRESETS = {\n      /*PRESETS_BEGIN*/\n${lines.join('\n')}\n      /*PRESETS_END*/\n    };`;
+      };
+
+      document.getElementById('btn-export-piece-code').onclick = async () => {
+        const code = buildPresetCode();
         const out = document.getElementById('admin-piece-code-out');
         out.value = code;
         out.classList.remove('hidden');
         document.getElementById('admin-piece-code-hint').classList.remove('hidden');
         out.select();
-        try { await navigator.clipboard.writeText(code); showToast('Đã xuất và sao chép mã thông số!'); }
-        catch (e) { showToast('Đã xuất mã, hãy bấm sao chép trong ô bên dưới.'); }
+        try { await navigator.clipboard.writeText(code); showToast('Đã xuất mã TẤT CẢ quân và sao chép!'); }
+        catch (e) { showToast('Đã xuất mã, hãy sao chép trong ô bên dưới.'); }
+      };
+
+      document.getElementById('btn-download-piece-code').onclick = () => {
+        const code = '// Thông số ảnh quân cờ: zoom (%), x (px), y (px)\n' + buildPresetCode() + '\n';
+        const blob = new Blob([code], { type: 'text/javascript;charset=utf-8' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'thongso-quan.js';
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+        showToast('Đã tải tệp thongso-quan.js!');
       };
 
       document.getElementById('btn-admin-piece-reset').onclick = async () => {
