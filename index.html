@@ -451,51 +451,17 @@
       width: min(92cqw, 92cqh);
       height: min(92cqw, 92cqh);
     }
-    /* Quân cờ luôn là hình tròn chuẩn: vuông 1:1, không bị co/bóp theo khung chứa */
-    .chess-piece {
-      transition: box-shadow 0.2s ease;
-      box-sizing: border-box;
-      max-width: none !important;
-      max-height: none !important;
-      min-width: 0 !important;
-      min-height: 0 !important;
-      flex: 0 0 auto !important;
-      aspect-ratio: 1 / 1;
-      border-radius: 50% !important;
-      overflow: hidden;
-      isolation: isolate;
-      -webkit-mask-image: -webkit-radial-gradient(white, black);
-    }
-    .board-cell .chess-piece {
-      width: min(92%, 92cqh);
-      height: auto;
-      aspect-ratio: 1 / 1;
-    }
-    .chess-piece .piece-svg-wrap { aspect-ratio: 1 / 1; }
+    .chess-piece { transition: box-shadow 0.2s ease; }
+    #map-assist-avatar, #inspector-avatar { position: relative; }
     .chess-piece.selected { transform: none; }
-    .chess-piece .piece-bg-img {
-      position: absolute;
-      top: 50%;
-      left: 50%;
-      width: calc(100% + 8px);
-      height: calc(100% + 8px);
-      object-fit: cover;
-      object-position: center center;
-      border-radius: 50%;
-      transform: translate(-50%, -50%) scale(1.4);
-      filter: blur(8px) saturate(1.15);
-      pointer-events: none;
-      z-index: 0;
-    }
     .chess-piece .piece-custom-img {
       position: absolute;
       top: 50%;
       left: 50%;
-      width: calc(100% + 2px);
-      height: calc(100% + 2px);
-      min-width: calc(100% + 2px);
-      min-height: calc(100% + 2px);
-      z-index: 1;
+      width: 100%;
+      height: 100%;
+      min-width: 100%;
+      min-height: 100%;
       max-width: none;
       object-fit: cover;
       object-position: center center;
@@ -3187,6 +3153,14 @@
 
             <button type="button" id="btn-lock-piece" class="hidden w-full py-2 rounded-lg bg-stone-800 border border-yellow-500/60 text-yellow-200 text-xs font-bold"></button>
 
+            <div class="rounded-lg border border-cyan-600/50 bg-cyan-950/30 p-2 space-y-1.5">
+              <div class="text-[11px] font-bold text-cyan-200">Xuất mã thông số (zoom / X / Y) để cố định vào mã nguồn</div>
+              <button type="button" id="btn-export-piece-code" class="w-full py-2 rounded-lg bg-cyan-700 hover:bg-cyan-600 text-white text-xs font-bold">Xuất mã TẤT CẢ quân (sao chép)</button>
+              <button type="button" id="btn-download-piece-code" class="w-full py-2 rounded-lg bg-cyan-900 hover:bg-cyan-800 border border-cyan-500/60 text-cyan-100 text-xs font-bold">Tải tệp thông số (thongso-quan.js)</button>
+              <textarea id="admin-piece-code-out" readonly rows="6" class="hidden w-full bg-stone-950 border border-cyan-700 rounded-lg p-2 text-[10px] text-cyan-100 font-mono"></textarea>
+              <div id="admin-piece-code-hint" class="hidden text-[10px] text-cyan-200/80">Đã sao chép. Dán đoạn mã này cho Claude, hoặc thay vào khối <code>PIECE_PRESETS</code> trong tệp HTML.</div>
+            </div>
+
             <button id="btn-admin-piece-reset" class="w-full py-2 rounded-lg bg-red-950 border border-red-600/60 text-red-200 text-xs font-bold">
               Khôi phục mặc định của bản thể này (Ảnh & Âm)
             </button>
@@ -3600,12 +3574,6 @@
         return `${folder}${fileName}`;
       }
 
-      getUnitSupportAudioUrl(unitId) {
-        if (!unitId) return '';
-        const folder = typeof getExternalMusicFolder === 'function' ? getExternalMusicFolder() : 'assets/nhac/';
-        return `${folder}${getExternalPieceSupportAudioFileName(unitId)}`;
-      }
-
       getCommonExternalAudioUrl(type) {
         const folder = typeof getExternalMusicFolder === 'function' ? getExternalMusicFolder() : 'assets/nhac/';
         const mapNames = {
@@ -3749,7 +3717,7 @@
           return;
         }
 
-        const unitExtUrl = uidStr ? this.getUnitSupportAudioUrl(uidStr) : '';
+        const unitExtUrl = uidStr ? this.getUnitExternalAudioUrl(uidStr) : '';
         if (unitExtUrl && !this.missingAudioUrlSet.has(unitExtUrl)) {
           this.playUrlWithCache(unitExtUrl, 1).catch(() => {
             this.playBranchOrSynthNonAttack(kind, uidStr);
@@ -3910,46 +3878,33 @@
       }
 
       playMapSynthBgm(mapId) {
-        const mapKeys = ['cross', 'twin', 'castle', 'serpent', 'octagram', 'gorge', 'crouching', 'citadel', 'asymmetric', 'classic'];
+        const mapKeys = ['cross','twin','castle','serpent','octagram','gorge','crouching','citadel','asymmetric','classic'];
         const mIdx = Math.max(0, mapKeys.indexOf(String(mapId || 'cross')));
-        const scales = [
-          [261.63, 293.66, 329.63, 392.00, 440.00, 523.25],
-          [220.00, 261.63, 293.66, 329.63, 392.00, 440.00],
-          [293.66, 329.63, 369.99, 440.00, 493.88, 587.33],
-          [246.94, 293.66, 329.63, 369.99, 440.00, 493.88],
-          [277.18, 311.13, 369.99, 415.30, 466.16, 554.37],
-          [196.00, 220.00, 261.63, 293.66, 349.23, 392.00],
-          [329.63, 392.00, 440.00, 493.88, 587.33, 659.25],
-          [233.08, 261.63, 311.13, 349.23, 415.30, 466.16]
-        ];
-        const scale = scales[mIdx % scales.length];
-        const tempoMs = 850 + ((mIdx * 130) % 600);
-        const waveType = ['sine', 'triangle', 'sine', 'triangle', 'sine', 'triangle', 'sine', 'triangle'][mIdx % 8];
+        const notes = [523.25, 587.33, 659.25, 783.99, 880.00, 1046.50, 698.46, 987.77];
+        const freq = notes[mIdx % notes.length];
+        const tempoMs = 1100 + (mIdx % 4) * 180;
         let step = 0;
         this.bgmInterval = setInterval(() => {
           if (this.muted) return;
           this.initCtx();
           if (!this.ctx) return;
           const now = this.ctx.currentTime;
-          const note = scale[(step * 2 + (mIdx % 3)) % scale.length];
-          const osc = this.ctx.createOscillator();
-          const g = this.ctx.createGain();
-          osc.type = waveType;
-          osc.frequency.setValueAtTime(note, now);
-          g.gain.setValueAtTime(0.001, now);
-          g.gain.linearRampToValueAtTime(this.volume * 0.085, now + 0.14);
-          g.gain.exponentialRampToValueAtTime(0.0005, now + (tempoMs / 1000) * 1.15);
-          osc.connect(g);
-          osc.connect(this.ctx.destination);
-          osc.start(now);
-          osc.stop(now + (tempoMs / 1000) * 1.2);
+          const f = step % 3 === 2 ? freq * 1.25 : freq;
+          const osc = this.ctx.createOscillator(), g = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(f, now);
+          g.gain.setValueAtTime(0.0001, now);
+          g.gain.linearRampToValueAtTime(this.volume * 0.055, now + 0.025);
+          g.gain.exponentialRampToValueAtTime(0.0001, now + 0.16);
+          osc.connect(g); g.connect(this.ctx.destination);
+          osc.start(now); osc.stop(now + 0.17);
           step++;
         }, tempoMs);
       }
 
       getExternalMapBgmUrl(mapId) {
         const folder = typeof getExternalMusicFolder === 'function' ? getExternalMusicFolder() : '';
-        const key = typeof getMapFileCode === 'function' ? getMapFileCode(mapId || 'cross') : String(mapId || 'cross');
+        const key = String(mapId || 'cross');
         return `${folder}${key}.mp3`;
       }
 
@@ -4175,30 +4130,6 @@
     const CONFIG_DOC_ID = 'main_config';
     const LS_KEY = 'lenh_quan_ky_admin_v2';
 
-    // Dán đè khối PIECE_PRESETS ở đây (giữ nguyên 2 dòng BEGIN/END). Dùng làm mặc định cho quân chưa chỉnh trong Quản Trị.
-    const PIECE_PRESETS = {
-      /*PRESETS_BEGIN*/
-      '1': { zoom: 104, x: 0, y: 1 }, // Lãng Khách
-      '3': { zoom: 100, x: 2, y: 0 }, // Sát Thủ
-      '4': { zoom: 105, x: 1, y: 1 }, // Ham Ăn
-      '5': { zoom: 106, x: 0, y: 0 }, // Sát Nhân
-      '6': { zoom: 100, x: -2, y: -1 }, // Nhẫn Giả
-      '9': { zoom: 103, x: -3, y: 0 }, // Bắn Tỉa
-      '14': { zoom: 134, x: 0, y: 0 }, // Thuyền Trưởng
-      '15': { zoom: 100, x: 0, y: 1 }, // Tử Thần
-      '18': { zoom: 100, x: -1, y: 1 }, // Kỵ Sĩ
-      '24': { zoom: 103, x: 0, y: 0 }, // Ma Cà Rồng
-      '25': { zoom: 100, x: -2, y: 0 }, // Mỹ Hầu Vương
-      '26': { zoom: 102, x: 1, y: 0 }, // Ngư Thủ
-      '29': { zoom: 105, x: 0, y: 2 }, // Lôi Thần
-      '38': { zoom: 112, x: -1, y: 1 }, // Thích Khách
-      '41': { zoom: 106, x: 1, y: 0 }, // Độc Sư
-      '48': { zoom: 103, x: -2, y: 0 }, // Người Sói
-      '49': { zoom: 102, x: -1, y: 0 }, // Quỷ Tân Nương
-      '48_wolf': { zoom: 107, x: 0, y: 0 }, // Người Sói (Thể II)
-      /*PRESETS_END*/
-    };
-
     let adminConfig = {
       password: '1234',
       pieceCustoms: {},
@@ -4357,13 +4288,6 @@
           customAudio: { ...(adminConfig.customAudio || {}), ...(loaded.customAudio || {}) }
         };
       }
-      // Áp preset mặc định cho quân chưa có chỉnh riêng
-      Object.keys(PIECE_PRESETS).forEach(k => {
-        const cur = adminConfig.pieceCustoms[k];
-        if (!cur || (cur.zoom === undefined && cur.x === undefined && cur.y === undefined)) {
-          adminConfig.pieceCustoms[k] = { ...(cur || {}), ...PIECE_PRESETS[k] };
-        }
-      });
       applyAdminVisuals();
       if (gameState.phase !== 'home') {
         renderBoard();
@@ -4399,7 +4323,7 @@
         return;
       }
 
-      const extMapSrc = getExternalImgFolder() + `${getMapFileCode(mId)}.png`;
+      const extMapSrc = getExternalImgFolder() + `${mId}.png`;
       const probe = new Image();
       probe.onload = () => {
         if ((typeof gameState !== 'undefined' && gameState.mapShape) === mId && !(adminConfig.mapImages && adminConfig.mapImages[mId])) {
@@ -4488,13 +4412,6 @@
 
     const MAP_ORDER_KEYS = ['cross', 'twin', 'castle', 'serpent', 'asymmetric', 'octagram', 'gorge', 'crouching', 'citadel', 'classic'];
 
-    // Mã file theo 2 chữ đầu tên địa hình gốc, chữ thường không dấu liền nhau (vd: Thập Tự Trấn Quốc -> thaptu)
-    function getMapFileCode(mId) {
-      const m = MAPS_30[mId] || MAPS_30.cross;
-      const words = String(m.name || '').trim().split(/\s+/).slice(0, 2).join('');
-      return toVietnameseSlug(words) || String(mId);
-    }
-
     function getMapDisplayName(mId) {
       const m = MAPS_30[mId] || MAPS_30.cross;
       const customNames = (adminConfig && adminConfig.mapNames) || {};
@@ -4521,12 +4438,6 @@
 
     function getExternalPieceAudioFileName(unitId) {
       return `${getExternalPieceSlug(unitId)}.mp3`;
-    }
-
-    // Quân kỹ năng hỗ trợ (buff chặn, phá chặn, khóa tấn công, hồi sinh, hóa thân...) dùng mã: tênquân_2.mp3
-    const SUPPORT_SKILL_UNIT_IDS = ['7', '11', '20', '21', '26', '30', '31', '33', '35', '41', '43', '45', '48'];
-    function getExternalPieceSupportAudioFileName(unitId) {
-      return `${getExternalPieceSlug(unitId)}_2.mp3`;
     }
 
     function getExternalAssistFileName(mId) {
@@ -4559,107 +4470,172 @@
     const PIECE_IMG_CACHE = new Map();
     const PIECE_IMG_FAILED = new Set();
     const PIECE_IMG_READY = new Set();
-    const AUTO_CENTER_CACHE = new Map();
+    /**
+     * THÔNG SỐ ẢNH DỰNG SẴN (zoom %, x px, y px) cho từng quân.
+     * Chỉnh tay trong Quản Trị → bấm "Xuất mã thông số" → dán đoạn mã xuất ra thay cho khối này.
+     * Thông số nằm trong mã nên áp dụng cho mọi người chơi, không phụ thuộc bộ nhớ trình duyệt.
+     */
+    const PIECE_PRESETS = {
+      /*PRESETS_BEGIN*/
+      /*PRESETS_END*/
+    };
+    function getPieceParams(key) {
+      const custom = adminConfig.pieceCustoms && adminConfig.pieceCustoms[key];
+      const preset = PIECE_PRESETS[key];
+      const isDefault = !custom || (((custom.zoom || 100) === 100) && !custom.x && !custom.y);
+      const src = (isDefault && preset) ? preset : (custom || {});
+      return { zoom: src.zoom || 100, x: src.x || 0, y: src.y || 0 };
+    }
+
+    const AUTO_FIT_CACHE = new Map();
+
+    /**
+     * Tạo CSS đặt ảnh vừa khít vòng tròn quân cờ, KHÔNG méo:
+     * - width/height giữ đúng tỉ lệ gốc của ảnh (object-fit: fill nhưng tỉ lệ đã chuẩn).
+     * - Vùng vuông "fit.S" (cạnh vùng nội dung cần chạm viền tròn) được phóng/dịch
+     *   sao cho trùng đúng đường kính hình tròn.
+     */
+    function fitStyleCss(fit, zoom, tx, ty, frame) {
+      const z = Math.max(1, Number(zoom) || 1);
+      const S = fit.S / z;
+      const wp = (fit.w / S) * 100;
+      const hp = (fit.h / S) * 100;
+      const left = 50 + ((fit.w / 2 - fit.cx) / S) * 100 + ((Number(tx) || 0) / frame) * 100;
+      const top = 50 + ((fit.h / 2 - fit.cy) / S) * 100 + ((Number(ty) || 0) / frame) * 100;
+      return `position:absolute;left:${left.toFixed(3)}%;top:${top.toFixed(3)}%;width:${wp.toFixed(3)}%;height:${hp.toFixed(3)}%;` +
+        `min-width:0;min-height:0;max-width:none;max-height:none;aspect-ratio:auto;object-fit:fill;` +
+        `transform:translate(-50%,-50%);`;
+    }
 
     function buildPieceImgHtml(src, scale, tx, ty, frame, altText, fallbackHtml = '') {
       if (!src || PIECE_IMG_FAILED.has(src)) {
         return fallbackHtml || '';
       }
-      const userScale = Math.max(1, Number(scale) || 1);
-      const isDefault = userScale === 1 && !Number(tx) && !Number(ty);
-      const cachedT = isDefault ? AUTO_CENTER_CACHE.get(src) : null;
-      const baseScale = Math.max(1.04, userScale);
-      const offsetX = (tx / frame) * 100;
-      const offsetY = (ty / frame) * 100;
-      const transformCss = cachedT
-        ? `transform: ${cachedT};`
-        : `transform: translate(calc(-50% + ${offsetX}%), calc(-50% + ${offsetY}%)) scale(${baseScale});`;
-
-      const alreadyLoaded = PIECE_IMG_READY.has(src) || src.startsWith('data:');
-      const onLoadAttr = alreadyLoaded
-        ? (isDefault && cachedT === undefined ? `onload="autoCenterPieceImg(this)"` : '')
-        : `onload="PIECE_IMG_READY.add(this.getAttribute('src')); autoCenterPieceImg(this);"`;
+      const zoom = Math.max(1, Number(scale) || 1);
+      const fit = AUTO_FIT_CACHE.get(src);
+      const styleCss = fit ? fitStyleCss(fit, zoom, tx, ty, frame) : '';
       const onErrorAttr = fallbackHtml
         ? `onerror="this.onerror=null; PIECE_IMG_FAILED.add(this.getAttribute('src')); this.outerHTML=decodeURIComponent('${encodeURIComponent(fallbackHtml)}');"`
         : `onerror="this.onerror=null; PIECE_IMG_FAILED.add(this.getAttribute('src')); this.style.display='none';"`;
 
-      const bgLayer = `<img src="${src}" decoding="async" class="piece-bg-img" alt="" aria-hidden="true" onerror="this.style.display='none';" />`;
-      return bgLayer + `<img src="${src}" decoding="async" class="piece-custom-img" style="${transformCss}" alt="${altText}" ${onLoadAttr} ${onErrorAttr} />`;
+      return `<img src="${src}" decoding="async" class="piece-custom-img" style="${styleCss}" ` +
+        `data-zoom="${zoom}" data-tx="${Number(tx) || 0}" data-ty="${Number(ty) || 0}" data-frame="${frame}" ` +
+        `alt="${altText}" onload="PIECE_IMG_READY.add(this.getAttribute('src')); autoCenterPieceImg(this);" ${onErrorAttr} />`;
     }
 
     /**
-     * TỰ PHÓNG TO & ĐẶT GIỮA TÂM LẤP ĐẦY CÁC CẠNH TRÒN QUÂN CỜ
-     * Tải ảnh 1 lần, tính toán vùng nhân vật và phóng to vừa khít đường tròn bo viền,
-     * đồng thời lưu kết quả vào bộ nhớ đệm để không phải vẽ lại ở các lần render sau.
+     * TỰ ĐỘNG CĂN ẢNH VỪA KHÍT HÌNH TRÒN
+     * 1) Phân tích ảnh (kênh alpha hoặc màu nền đồng nhất ở rìa) để tìm vùng nội dung thật.
+     * 2) Đo độ lấp đầy của vùng nội dung:
+     *    - Nội dung dạng tròn (huy hiệu/chân dung tròn, có nền trong suốt/đồng màu): đường kính
+     *      nội dung = đường kính quân cờ → mép ảnh chạm khớp viền tròn.
+     *    - Nội dung dạng chữ nhật/tràn khung: cắt vùng vuông lớn nhất nằm trong nội dung
+     *      (cover) → không còn khoảng trống ở mép tròn.
+     *    - Trường hợp ở giữa: nội suy mượt.
+     * 3) Không bao giờ kéo giãn: tỉ lệ rộng/cao của ảnh được giữ nguyên.
      */
-    function computeAutoCenter(img) {
-      const N = 96;
+    function computeAutoFit(img) {
       const w = img.naturalWidth, h = img.naturalHeight;
-      if (!w || !h) return 'translate(-50%, -50%) scale(1.06)';
+      const fallback = { w, h, S: Math.min(w, h), cx: w / 2, cy: h / 2 };
+      if (!w || !h) return fallback;
+
+      const M = 192;
+      const k = Math.min(1, M / Math.max(w, h));
+      const sw = Math.max(8, Math.round(w * k));
+      const sh = Math.max(8, Math.round(h * k));
       const cv = document.createElement('canvas');
-      cv.width = N; cv.height = N;
+      cv.width = sw; cv.height = sh;
       const ctx = cv.getContext('2d', { willReadFrequently: true });
-      const s = Math.max(N / w, N / h);
-      const dw = w * s, dh = h * s;
-      ctx.drawImage(img, (N - dw) / 2, (N - dh) / 2, dw, dh);
+      ctx.drawImage(img, 0, 0, sw, sh);
       let data;
       try {
-        data = ctx.getImageData(0, 0, N, N).data;
+        data = ctx.getImageData(0, 0, sw, sh).data;
       } catch (e) {
-        return 'translate(-50%, -50%) scale(1.08)';
+        return fallback;
       }
 
-      const px = (x, y) => {
-        const i = (y * N + x) * 4;
-        return [data[i], data[i + 1], data[i + 2], data[i + 3]];
-      };
-      const corners = [px(1, 1), px(N - 2, 1), px(1, N - 2), px(N - 2, N - 2)];
-      const transparentBg = corners.filter(c => c[3] < 30).length >= 3;
+      // --- Mẫu viền ảnh để nhận biết nền ---
+      const ringPts = [];
+      const ringW = Math.max(1, Math.round(Math.min(sw, sh) * 0.03));
+      for (let y = 0; y < sh; y++) {
+        for (let x = 0; x < sw; x++) {
+          if (x < ringW || y < ringW || x >= sw - ringW || y >= sh - ringW) ringPts.push((y * sw + x) * 4);
+        }
+      }
+      let transparentCnt = 0;
+      ringPts.forEach(i => { if (data[i + 3] < 30) transparentCnt++; });
+      const transparentBg = transparentCnt / ringPts.length > 0.6;
+
       let isFg;
       if (transparentBg) {
-        isFg = (r, g, b, a) => a > 50;
+        isFg = (i) => data[i + 3] > 40;
       } else {
-        const bg = [0, 1, 2].map(k => corners.reduce((t, c) => t + c[k], 0) / 4);
-        const spread = Math.max(...corners.map(c => Math.abs(c[0] - bg[0]) + Math.abs(c[1] - bg[1]) + Math.abs(c[2] - bg[2])));
-        if (spread > 65) {
-          return 'translate(-50%, -50%) scale(1.08)';
+        const med = (ch) => {
+          const arr = ringPts.map(i => data[i + ch]).sort((a, b) => a - b);
+          return arr[Math.floor(arr.length / 2)];
+        };
+        const bg = [med(0), med(1), med(2)];
+        let devSum = 0;
+        ringPts.forEach(i => {
+          devSum += Math.abs(data[i] - bg[0]) + Math.abs(data[i + 1] - bg[1]) + Math.abs(data[i + 2] - bg[2]);
+        });
+        const ringDev = devSum / ringPts.length;
+        if (ringDev > 48) {
+          // Viền ảnh không phải nền đồng nhất → ảnh tràn khung, dùng toàn bộ ảnh
+          isFg = () => true;
+        } else {
+          const thr = 42 + ringDev * 1.5;
+          isFg = (i) => data[i + 3] > 40 &&
+            (Math.abs(data[i] - bg[0]) + Math.abs(data[i + 1] - bg[1]) + Math.abs(data[i + 2] - bg[2])) > thr;
         }
-        isFg = (r, g, b, a) => a > 50 && (Math.abs(r - bg[0]) + Math.abs(g - bg[1]) + Math.abs(b - bg[2])) > 55;
       }
 
-      let minX = N, minY = N, maxX = -1, maxY = -1;
-      for (let y = 0; y < N; y++) {
-        for (let x = 0; x < N; x++) {
-          const i = (y * N + x) * 4;
-          if (isFg(data[i], data[i + 1], data[i + 2], data[i + 3])) {
-            if (x < minX) minX = x;
-            if (x > maxX) maxX = x;
-            if (y < minY) minY = y;
-            if (y > maxY) maxY = y;
-          }
+      // --- Hình chiếu hàng/cột để tìm hộp bao nội dung (bỏ qua nhiễu lẻ) ---
+      const rowCnt = new Array(sh).fill(0);
+      const colCnt = new Array(sw).fill(0);
+      let total = 0;
+      for (let y = 0; y < sh; y++) {
+        for (let x = 0; x < sw; x++) {
+          if (isFg((y * sw + x) * 4)) { rowCnt[y]++; colCnt[x]++; total++; }
         }
       }
-      if (maxX < 0) return 'translate(-50%, -50%) scale(1.08)';
+      if (total < sw * sh * 0.02) return fallback;
 
-      const bw = maxX - minX + 1;
-      const bh = maxY - minY + 1;
-      const centerX = (minX + maxX + 1) / 2;
-      const centerY = (minY + maxY + 1) / 2;
+      const rowMin = Math.max(1, Math.round(sw * 0.012));
+      const colMin = Math.max(1, Math.round(sh * 0.012));
+      let y0 = 0, y1 = sh - 1, x0 = 0, x1 = sw - 1;
+      while (y0 < y1 && rowCnt[y0] < rowMin) y0++;
+      while (y1 > y0 && rowCnt[y1] < rowMin) y1--;
+      while (x0 < x1 && colCnt[x0] < colMin) x0++;
+      while (x1 > x0 && colCnt[x1] < colMin) x1--;
 
-      // Phóng to để nhân vật lấp đầy khung tròn tiêu chuẩn của quân cờ mà không lộ khoảng hở mép tròn
-      let z = Math.max(N / Math.max(bw, 1), N / Math.max(bh, 1)) * 1.04;
-      z = Math.max(1.06, Math.min(2.35, z));
+      const bw = x1 - x0 + 1, bh = y1 - y0 + 1;
+      let inBox = 0;
+      for (let y = y0; y <= y1; y++) {
+        for (let x = x0; x <= x1; x++) {
+          if (isFg((y * sw + x) * 4)) inBox++;
+        }
+      }
+      const fill = inBox / Math.max(1, bw * bh);
 
-      let ox = N / 2 - centerX;
-      let oy = N / 2 - centerY;
-      // Giới hạn dịch chuyển để ảnh luôn phủ kín hoàn toàn vòng bo tròn 360 độ
-      const maxShift = (N / 2) * (1 - 1 / z);
-      ox = Math.max(-maxShift, Math.min(maxShift, ox));
-      oy = Math.max(-maxShift, Math.min(maxShift, oy));
+      // t = 1: nội dung dạng tròn (fill ≈ π/4) ; t = 0: nội dung chữ nhật đầy
+      const t = Math.max(0, Math.min(1, (0.96 - fill) / (0.96 - 0.80)));
+      const sMin = Math.min(bw, bh), sMax = Math.max(bw, bh);
+      let S = sMin + (sMax - sMin) * t;
+      S *= 0.985; // chồng nhẹ ra viền để không hở mép khi khử răng cưa
 
-      const pctX = (ox / N) * 100;
-      const pctY = (oy / N) * 100;
-      return `translate(calc(-50% + ${pctX.toFixed(2)}%), calc(-50% + ${pctY.toFixed(2)}%)) scale(${z.toFixed(3)})`;
+      let cx = (x0 + x1 + 1) / 2;
+      let cy = (y0 + y1 + 1) / 2;
+      // Giữ vùng cắt nằm trong ảnh (nếu đủ chỗ) để không lộ khoảng trống
+      if (S <= sw) cx = Math.max(S / 2, Math.min(sw - S / 2, cx));
+      if (S <= sh) cy = Math.max(S / 2, Math.min(sh - S / 2, cy));
+      // Với nội dung chữ nhật, giữ vùng cắt nằm trong hộp nội dung
+      if (t < 0.5) {
+        if (S <= bw) cx = Math.max(x0 + S / 2, Math.min(x1 + 1 - S / 2, cx));
+        if (S <= bh) cy = Math.max(y0 + S / 2, Math.min(y1 + 1 - S / 2, cy));
+      }
+
+      return { w, h, S: S / k, cx: cx / k, cy: cy / k };
     }
 
     function autoCenterPieceImg(img) {
@@ -4667,13 +4643,13 @@
       const rawSrc = img.getAttribute('src') || img.currentSrc || img.src;
       if (!rawSrc) return;
       PIECE_IMG_READY.add(rawSrc);
-      if (adminConfig && adminConfig.autoCenterImages === false) return;
-      let t = AUTO_CENTER_CACHE.get(rawSrc);
-      if (t === undefined) {
-        t = computeAutoCenter(img);
-        AUTO_CENTER_CACHE.set(rawSrc, t);
+      let fit = AUTO_FIT_CACHE.get(rawSrc);
+      if (fit === undefined) {
+        fit = computeAutoFit(img);
+        AUTO_FIT_CACHE.set(rawSrc, fit);
       }
-      if (t) img.style.transform = t;
+      const d = img.dataset || {};
+      img.style.cssText = fitStyleCss(fit, d.zoom, d.tx, d.ty, Number(d.frame) || 58);
     }
     window.autoCenterPieceImg = autoCenterPieceImg;
 
@@ -4699,7 +4675,7 @@
         const assistCustomImg = adminConfig.mapAssistImages && adminConfig.mapAssistImages[mId];
         imgUrls.add(assistCustomImg || (folderImg + getExternalAssistFileName(mId)));
         const mapCustomImg = adminConfig.mapImages && adminConfig.mapImages[mId];
-        imgUrls.add(mapCustomImg || `${folderImg}${getMapFileCode(mId)}.png`);
+        imgUrls.add(mapCustomImg || `${folderImg}${mId}.png`);
       });
 
       const audioUrls = new Set([
@@ -4715,7 +4691,6 @@
       unitKeys.forEach(k => {
         if (!(adminConfig.unitCaptureAudio && adminConfig.unitCaptureAudio[k])) {
           audioUrls.add(folderMus + getExternalPieceAudioFileName(k));
-          if (SUPPORT_SKILL_UNIT_IDS.includes(String(k))) audioUrls.add(folderMus + getExternalPieceSupportAudioFileName(k));
         }
       });
 
@@ -4749,8 +4724,8 @@
         img.onload = () => {
           PIECE_IMG_READY.add(url);
           PIECE_IMG_CACHE.set(url, img);
-          if (AUTO_CENTER_CACHE.get(url) === undefined) {
-            AUTO_CENTER_CACHE.set(url, computeAutoCenter(img));
+          if (AUTO_FIT_CACHE.get(url) === undefined) {
+            AUTO_FIT_CACHE.set(url, computeAutoFit(img));
           }
           updateProgress('Đã nạp ảnh quân cờ & bản đồ...');
           resolve();
@@ -4770,19 +4745,21 @@
         }
         const aud = new Audio();
         aud.preload = 'auto';
-        let finished = false;
-        const done = (ok, timedOut) => {
-          if (finished) return;
-          finished = true;
+        let settled = false;
+        const done = (ok) => {
+          // Không giới hạn thời gian tải. Chỉ kết thúc khi trình duyệt báo
+          // đã có dữ liệu âm thanh hoặc báo lỗi tải thực sự.
+          if (settled) return;
+          settled = true;
           if (ok) sound.resolvedAudioUrlCache[url] = true;
-          else if (!timedOut) sound.missingAudioUrlSet.add(url); // chỉ đánh dấu thiếu khi lỗi thật, không phải do nạp chậm
+          // Lỗi trong bước preload không đánh dấu URL hỏng vĩnh viễn;
+          // lần phát thực tế vẫn được phép thử tải lại.
           updateProgress('Đã nạp âm thanh chiến trận & kỹ năng...');
           resolve();
         };
         aud.oncanplaythrough = () => done(true);
         aud.onloadeddata = () => done(true);
         aud.onerror = () => done(false);
-        setTimeout(() => done(false, true), 1800);
         aud.src = url;
       }));
 
@@ -4856,9 +4833,10 @@
       }
 
       const custom = adminConfig.pieceCustoms[key];
-      const scale = Math.max(1, ((custom && custom.zoom) || 100) / 100);
-      const tx = (custom && custom.x) || 0;
-      const ty = (custom && custom.y) || 0;
+      const params = getPieceParams(key);
+      const scale = Math.max(1, params.zoom / 100);
+      const tx = params.x;
+      const ty = params.y;
       if (custom && custom.img) {
         return buildPieceImgHtml(custom.img, scale, tx, ty, 58, '', svgFallback);
       }
@@ -7001,7 +6979,7 @@
           const fullFile = getExternalImgFolder() + getExternalPieceFileName(uid);
           fnEl.innerHTML = `Mã lấy ảnh ngoài tự động: <code class="text-yellow-300 font-bold">${fullFile}</code>`;
         }
-        const custom = adminConfig.pieceCustoms[uid] || { zoom: 100, x: 0, y: 0 };
+        const custom = Object.assign({}, adminConfig.pieceCustoms[uid] || {}, getPieceParams(uid));
         document.getElementById('admin-piece-zoom').value = custom.zoom ?? 100;
         document.getElementById('admin-piece-x').value = custom.x ?? 0;
         document.getElementById('admin-piece-y').value = custom.y ?? 0;
@@ -7026,10 +7004,7 @@
         const audioCodeEl = document.getElementById('admin-piece-audio-code');
         if (audioCodeEl) {
           const fullAudioFile = getExternalMusicFolder() + getExternalPieceAudioFileName(uid);
-          const isSupportUnit = SUPPORT_SKILL_UNIT_IDS.includes(String(uid));
-          const supFile = getExternalMusicFolder() + getExternalPieceSupportAudioFileName(uid);
-          audioCodeEl.innerHTML = `Mã file nhạc ngoài (ăn quân): <code class="text-yellow-300 font-bold">${fullAudioFile}</code>` +
-            (isSupportUnit ? `<br>Mã file skill hỗ trợ (buff/hồi sinh/khóa): <code class="text-yellow-300 font-bold">${supFile}</code>` : '');
+          audioCodeEl.innerHTML = `Mã file nhạc ngoài: <code class="text-yellow-300 font-bold">${fullAudioFile}</code>`;
         }
       };
 
@@ -7038,7 +7013,7 @@
       document.getElementById('btn-test-piece-capture').onclick = () => {
         const uid = selectEl.value;
         sound.unitCaptureAudio = adminConfig.unitCaptureAudio || {};
-        const nonAttackIds = SUPPORT_SKILL_UNIT_IDS.filter(x => x !== '48');
+        const nonAttackIds = ['7', '11', '20', '21', '26', '30', '31', '33', '35', '41', '43', '45'];
         if (nonAttackIds.includes(String(uid))) {
           sound.play('support_skill', uid);
         } else {
@@ -7053,22 +7028,17 @@
         const uid = selectEl.value;
         const imgObj = new Image();
         imgObj.onload = async () => {
-          const ratio = imgObj.width && imgObj.height ? imgObj.width / imgObj.height : 1;
-          const fitZoom = ratio >= 1
-            ? Math.min(250, Math.max(100, Math.round(ratio * 100)))
-            : Math.min(250, Math.max(100, Math.round((1 / ratio) * 100)));
-
           adminConfig.pieceCustoms[uid] = {
             ...(adminConfig.pieceCustoms[uid] || {}),
             img: dataUrl,
-            zoom: fitZoom,
+            zoom: 100,
             x: 0,
             y: 0,
             locked: false
           };
           refreshAdminPiecePreview();
           await saveAdminConfig();
-          showToast(`Đã tải ảnh (Zoom ${fitZoom}% chạm mép bo)! Căn vị trí rồi bấm Lưu & Khóa.`);
+          showToast('Đã tải ảnh! Ảnh tự động căn khít viền tròn, có thể tinh chỉnh rồi bấm Lưu & Khóa.');
         };
         imgObj.src = dataUrl;
       };
@@ -7126,6 +7096,39 @@
       document.getElementById('admin-piece-x').onchange = () => saveAdminConfig();
       document.getElementById('admin-piece-y').oninput = updatePieceTransform;
       document.getElementById('admin-piece-y').onchange = () => saveAdminConfig();
+
+      const buildPresetCode = () => {
+        const keys = Object.keys(UNIT_DEFS).filter(k => !['19', '46'].includes(k))
+          .sort((a, b) => parseInt(a) - parseInt(b) || a.localeCompare(b));
+        const lines = keys.map(k => {
+          const m = getPieceParams(k);
+          const nm = (UNIT_DEFS[k] && UNIT_DEFS[k].name) || '';
+          return `      '${k}': { zoom: ${m.zoom}, x: ${m.x}, y: ${m.y} },${nm ? ' // ' + nm : ''}`;
+        });
+        return `    const PIECE_PRESETS = {\n      /*PRESETS_BEGIN*/\n${lines.join('\n')}\n      /*PRESETS_END*/\n    };`;
+      };
+
+      document.getElementById('btn-export-piece-code').onclick = async () => {
+        const code = buildPresetCode();
+        const out = document.getElementById('admin-piece-code-out');
+        out.value = code;
+        out.classList.remove('hidden');
+        document.getElementById('admin-piece-code-hint').classList.remove('hidden');
+        out.select();
+        try { await navigator.clipboard.writeText(code); showToast('Đã xuất mã TẤT CẢ quân và sao chép!'); }
+        catch (e) { showToast('Đã xuất mã, hãy sao chép trong ô bên dưới.'); }
+      };
+
+      document.getElementById('btn-download-piece-code').onclick = () => {
+        const code = '// Thông số ảnh quân cờ: zoom (%), x (px), y (px)\n' + buildPresetCode() + '\n';
+        const blob = new Blob([code], { type: 'text/javascript;charset=utf-8' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'thongso-quan.js';
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+        showToast('Đã tải tệp thongso-quan.js!');
+      };
 
       document.getElementById('btn-admin-piece-reset').onclick = async () => {
         const uid = selectEl.value;
@@ -7277,7 +7280,7 @@
         document.getElementById('admin-map-bgm-status').textContent =
           adminConfig.mapBgmAudio && adminConfig.mapBgmAudio[mId]
             ? "Đang dùng file nhạc nền riêng đã tải lên cho map này"
-            : `Chưa tải nhạc riêng — sẽ tìm file ${getExternalMusicFolder()}${getMapFileCode(mId)}.mp3, không có thì dùng nhạc tổng hợp #${trackNo}`;
+            : `Chưa tải nhạc riêng — sẽ tìm file ${getExternalMusicFolder()}${mId}.mp3, không có thì dùng nhạc tổng hợp #${trackNo}`;
 
         const mapImg = adminConfig.mapImages && adminConfig.mapImages[mId];
         const mapImgPrev = document.getElementById('admin-map-img-preview');
