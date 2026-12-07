@@ -245,8 +245,8 @@
     .chess-piece {
       width: auto;
       height: auto;
-      max-width: 94%;
-      max-height: 94%;
+      max-width: none;
+      max-height: none;
       min-width: 24px;
       min-height: 24px;
       aspect-ratio: 1 / 1;
@@ -4463,6 +4463,25 @@
     const PIECE_IMG_FAILED = new Set();
     const PIECE_IMG_READY = new Set();
     const AUTO_FIT_CACHE = new Map();
+    const PIECE_IMG_NORM = new Map(); // url ngoài -> dataURL đã chuẩn hóa (giống ảnh tải lên Quản Trị)
+
+    // Chuẩn hóa ảnh ngoài y hệt compressImageFile: thu nhỏ <=420px rồi nén webp.
+    function normalizeExternalImage(img, maxDim = 420, quality = 0.86) {
+      try {
+        let w = img.naturalWidth, h = img.naturalHeight;
+        if (!w || !h) return null;
+        if (w > maxDim || h > maxDim) {
+          if (w > h) { h = Math.round((h * maxDim) / w); w = maxDim; }
+          else { w = Math.round((w * maxDim) / h); h = maxDim; }
+        }
+        const cv = document.createElement('canvas');
+        cv.width = w; cv.height = h;
+        cv.getContext('2d').drawImage(img, 0, 0, w, h);
+        let out = cv.toDataURL('image/webp', quality);
+        if (!out || !out.startsWith('data:image/webp')) out = cv.toDataURL('image/png');
+        return out;
+      } catch (e) { return null; } // canvas bị "tainted" (khác origin / file://) -> dùng ảnh gốc
+    }
 
     /**
      * Tạo CSS đặt ảnh vừa khít vòng tròn quân cờ, KHÔNG méo:
@@ -4486,6 +4505,7 @@
       if (!src || PIECE_IMG_FAILED.has(src)) {
         return fallbackHtml || '';
       }
+      if (PIECE_IMG_NORM.has(src)) src = PIECE_IMG_NORM.get(src);
       const zoom = Math.max(0.5, Number(scale) || 1);
       const fit = AUTO_FIT_CACHE.get(src);
       const styleCss = fit ? fitStyleCss(fit, zoom, tx, ty, frame) : '';
@@ -4627,8 +4647,12 @@
 
       // 6) Vùng vuông có cạnh = đường kính tròn; nhân 0.99 để chồng nhẹ ra viền, không hở mép.
       // Giới hạn mức phóng tối đa ~1.3x so với chế độ cover.
-      const S = Math.max((2 * R * 0.99) / k, Math.min(w, h) * 0.77);
-      return { w, h, S, cx: cx / k, cy: cy / k };
+      const minWH = Math.min(w, h);
+      // Vùng vuông luôn nằm TRỌN trong ảnh -> ảnh phủ kín khung tròn, không hở mép viền
+      const S = Math.min(minWH, Math.max((2 * R * 0.99) / k, minWH * 0.77));
+      const ccx = Math.max(S / 2, Math.min(w - S / 2, cx / k));
+      const ccy = Math.max(S / 2, Math.min(h - S / 2, cy / k));
+      return { w, h, S, cx: ccx, cy: ccy };
     }
 
     function autoCenterPieceImg(img) {
@@ -4636,6 +4660,15 @@
       const rawSrc = img.getAttribute('src') || img.currentSrc || img.src;
       if (!rawSrc) return;
       PIECE_IMG_READY.add(rawSrc);
+      if (!rawSrc.startsWith('data:') && !PIECE_IMG_NORM.has(rawSrc)) {
+        const norm = normalizeExternalImage(img);
+        if (norm) {
+          PIECE_IMG_NORM.set(rawSrc, norm);
+          img.onload = () => autoCenterPieceImg(img);
+          img.setAttribute('src', norm);
+          return;
+        }
+      }
       let fit = AUTO_FIT_CACHE.get(rawSrc);
       if (fit === undefined) {
         fit = computeAutoFit(img);
@@ -4717,6 +4750,10 @@
         img.onload = () => {
           PIECE_IMG_READY.add(url);
           PIECE_IMG_CACHE.set(url, img);
+          if (!url.startsWith('data:') && !PIECE_IMG_NORM.has(url)) {
+            const norm = normalizeExternalImage(img);
+            if (norm) PIECE_IMG_NORM.set(url, norm);
+          }
           if (AUTO_FIT_CACHE.get(url) === undefined) {
             AUTO_FIT_CACHE.set(url, computeAutoFit(img));
           }
