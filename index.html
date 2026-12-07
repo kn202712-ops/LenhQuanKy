@@ -4605,7 +4605,7 @@
         return { cx: uc + mx, cy: vc + my, R };
       };
 
-      let cx = sw / 2, cy = sh / 2, R = 0, ok = false;
+      let cx = sw / 2, cy = sh / 2, R = 0, ok = false, quality = 0;
       for (let iter = 0; iter < 3; iter++) {
         const pts = scan(cx, cy).filter(p => !p.clipped);
         let f = fitCircle(pts);
@@ -4615,14 +4615,20 @@
         const good = pts.filter(p => Math.abs(Math.hypot(p.x - f.cx, p.y - f.cy) - f.R) < tol);
         const f2 = fitCircle(good);
         if (f2) f = f2;
+        quality = (good.length / Math.max(1, RAYS)); // tỉ lệ tia khớp với đường tròn
         cx = f.cx; cy = f.cy; R = f.R; ok = true;
       }
 
       const minSide = Math.min(sw, sh);
-      if (!ok || R < minSide * 0.15 || cx < 0 || cy < 0 || cx > sw || cy > sh) return fallback;
+      // Chỉ tin kết quả khi nội dung THỰC SỰ là hình tròn (≥70% số tia khớp) và đủ lớn.
+      // Ảnh nhân vật/chân dung có nền trơn không tròn sẽ dùng chế độ cover bình thường,
+      // tránh bị phóng to quá mức vào một phần của ảnh.
+      if (!ok || quality < 0.7 || R < minSide * 0.35 || cx < 0 || cy < 0 || cx > sw || cy > sh) return fallback;
 
-      // 6) Vùng vuông có cạnh = đường kính tròn; nhân 0.99 để chồng nhẹ ra viền, không hở mép
-      return { w, h, S: (2 * R * 0.99) / k, cx: cx / k, cy: cy / k };
+      // 6) Vùng vuông có cạnh = đường kính tròn; nhân 0.99 để chồng nhẹ ra viền, không hở mép.
+      // Giới hạn mức phóng tối đa ~1.3x so với chế độ cover.
+      const S = Math.max((2 * R * 0.99) / k, Math.min(w, h) * 0.77);
+      return { w, h, S, cx: cx / k, cy: cy / k };
     }
 
     function autoCenterPieceImg(img) {
